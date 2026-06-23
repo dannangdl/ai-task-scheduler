@@ -1,0 +1,116 @@
+import logging
+from datetime import datetime
+
+# Logging Configuration
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s"
+)
+
+
+class User:
+    def __init__(self, username, quota):
+        self.username = username
+        self.quota = quota
+        self.executed = 0
+
+    def can_execute(self):
+        return self.executed < self.quota
+
+    def execute_task(self):
+        self.executed += 1
+
+
+class Task:
+    def __init__(self, user, time, action, target):
+        self.user = user
+        self.time = time
+        self.action = action
+        self.target = target
+
+    def __str__(self):
+        return f"{self.action} on {self.target}"
+
+
+class TaskScheduler:
+    def __init__(self):
+        self.users = {}
+        self.tasks = []
+
+    def add_user(self, username, quota):
+        self.users[username] = User(username, quota)
+
+    def add_task(self, task):
+        self.tasks.append(task)
+
+    def execute_task(self, task):
+        user = self.users.get(task.user)
+
+        if not user:
+            logging.error(f"User {task.user} not found")
+            return
+
+        if not user.can_execute():
+            logging.warning(
+                f"User {task.user} exceeded quota "
+                f"({user.executed}/{user.quota})"
+            )
+            return
+
+        try:
+            logging.info(
+                f"Executing {task.action} "
+                f"on {task.target} "
+                f"for {task.user}"
+            )
+
+            user.execute_task()
+
+        except Exception as e:
+            logging.error(f"Task failed: {e}")
+
+    def run(self):
+        current_time = datetime.now().strftime("%H:%M")
+
+        for task in self.tasks:
+            if task.time == current_time:
+                self.execute_task(task)
+
+
+# ==========================
+# Sample Data
+# ==========================
+
+scheduler = TaskScheduler()
+
+scheduler.add_user("alice", 3)
+scheduler.add_user("bob", 5)
+
+scheduler.add_task(
+    Task(
+        user="alice",
+        time="12:00",
+        action="sync",
+        target="/data"
+    )
+)
+
+scheduler.add_task(
+    Task(
+        user="bob",
+        time="12:00",
+        action="backup",
+        target="/srv"
+    )
+)
+
+scheduler.add_task(
+    Task(
+        user="alice",
+        time="12:00",
+        action="delete",
+        target="/tmp"
+    )
+)
+
+scheduler.run()
